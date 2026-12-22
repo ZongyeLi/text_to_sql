@@ -90,7 +90,7 @@ const Index = () => {
     models, currentModel, currentModelId, setCurrentModelId,
     upsertModel, removeModel, toggleModelShared,
   } = useModelConfig(user?.username || 'guest');
-  const { promptTemplate, setPromptTemplate, resetPrompt } = useSystemPrompt(user?.username || 'guest');
+  const { promptTemplate, defaultTemplate, setPromptTemplate, resetPrompt } = useSystemPrompt(user?.username || 'guest');
   const {
     messages, isLoading, activeSql, history, askQuestion, clearHistory,
     newConversation, historyShared, toggleHistoryShare, interruptGeneration,
@@ -180,6 +180,7 @@ const Index = () => {
         open={promptOpen}
         onOpenChange={setPromptOpen}
         template={promptTemplate}
+        defaultTemplate={defaultTemplate}
         onSave={setPromptTemplate}
         onReset={resetPrompt}
       />

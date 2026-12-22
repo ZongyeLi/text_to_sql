@@ -251,6 +251,34 @@ class PromptIn(BaseModel):
 
 class PromptOut(BaseModel):
     template: str | None = None
+    default_template: str | None = None
+
+
+# ------------------------------------------------------------- 提示词库
+class PromptLibraryIn(BaseModel):
+    name: str
+    description: str = ""
+    content: str
+    shared: bool = True
+
+
+class PromptLibraryUpdate(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    content: str | None = None
+    shared: bool | None = None
+
+
+class PromptLibraryOut(BaseModel):
+    id: int
+    owner: str
+    name: str
+    description: str = ""
+    content: str
+    shared: bool
+    is_mine: bool = False
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 # ----------------------------------------------------------------- 生成

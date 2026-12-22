@@ -53,7 +53,7 @@ const SqlPreviewPanel = ({ sql, datasources = [] }) => {
     setResult(null);
     try {
       const { data } = await http.post(
-        '/sql/execute',
+        '/api/sql/execute',
         { datasource_id: Number(dsId), db: targetDb, sql },
         { timeout: 70000 }
       );

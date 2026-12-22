@@ -23,7 +23,7 @@ const TokenUsageDialog = () => {
     setError('');
     (async () => {
       try {
-        const { data } = await http.get('/usage/tokens');
+        const { data } = await http.get('/api/usage/tokens');
         if (!cancelled) setUsage(Array.isArray(data) ? data : []);
       } catch (e) {
         if (!cancelled) { setUsage([]); setError(errMsg(e, '加载用量数据失败')); }

@@ -10,15 +10,10 @@ from ..db import get_db
 from ..deps import get_current_user, get_prompt_template, get_shared_pref
 from ..llm import LLMError, chat_completion
 from ..models import ModelConfig, QueryHistory, SchemaTable, TokenUsage, User
+from ..prompts import DEFAULT_TEMPLATE
 from ..schemas import GenerateIn, GenerateOut
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
-
-# 内置默认提示词（用户未自定义时使用）
-DEFAULT_TEMPLATE = (
-    "你是资深数仓工程师，根据 {schema} 把用户问题 {question} 转成一条可直接执行的只读 SQL；"
-    "只输出一条 SQL 语句本身，不要解释；表名/列名必须来自给定 schema。"
-)
 
 FENCE_RE = re.compile(r"```(?:sql)?\s*\n?(.*?)```", re.IGNORECASE | re.DOTALL)
 MAX_HISTORY = 6

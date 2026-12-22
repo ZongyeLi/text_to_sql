@@ -141,3 +141,20 @@ class Setting(Base):
 
 PROMPT_KEY = "prompt_template"
 HISTORY_SHARED_KEY = "history_shared"
+
+
+class PromptTemplate(Base):
+    """提示词工程库：用户创建的提示词模板，可共享给所有用户。"""
+
+    __tablename__ = "prompt_library"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner: Mapped[str] = mapped_column(String(64), default="", index=True)  # 创建者用户名
+    name: Mapped[str] = mapped_column(String(80), default="")
+    description: Mapped[str] = mapped_column(String(300), default="")
+    content: Mapped[str] = mapped_column(Text, default="")
+    shared: Mapped[bool] = mapped_column(Boolean, default=True)  # True=共享给所有用户
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
