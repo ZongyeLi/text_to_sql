@@ -300,6 +300,7 @@ class GenerateOut(BaseModel):
     source: Literal["remote", "error"] = "remote"
     model_name: str = ""
     error: str | None = None
+    recalled_tables: list[str] = Field(default_factory=list)
 
 
 # ----------------------------------------------------------------- 执行

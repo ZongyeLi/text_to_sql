@@ -9,7 +9,7 @@ import http, { errMsg } from '@/services/api';
 const MAX_RENDER_ROWS = 200;
 
 // 右侧上半部分：最新生成的 SQL 预览 + 只读执行（选数据源 → 选库 → 执行 → 结果表格）
-const SqlPreviewPanel = ({ sql, datasources = [] }) => {
+const SqlPreviewPanel = ({ sql, recalledTables = [], datasources = [] }) => {
   const [copied, setCopied] = useState(false);
   const [dsId, setDsId] = useState('');
   const [db, setDb] = useState('');
@@ -144,7 +144,28 @@ const SqlPreviewPanel = ({ sql, datasources = [] }) => {
       </div>
       <div className="flex-1 overflow-auto p-4">
         {sql ? (
-          <pre className="text-xs font-mono text-cyan-200/90 leading-relaxed whitespace-pre-wrap">{sql}</pre>
+          <>
+            <pre className="text-xs font-mono text-cyan-200/90 leading-relaxed whitespace-pre-wrap">{sql}</pre>
+            {recalledTables.length > 0 && (
+              <div className="mt-3 pt-2.5 border-t border-[#1f2733]">
+                <div className="flex items-center gap-1 text-[10px] text-gray-500 mb-1.5">
+                  <Table2 size={10} className="text-cyan-500/70" />
+                  本次召回 {recalledTables.length} 张相关表（Schema Linking）
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {recalledTables.map((name) => (
+                    <span
+                      key={name}
+                      title={name}
+                      className="max-w-full truncate text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300/80 border border-cyan-500/20"
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           <div className="h-full flex flex-col items-center justify-center text-center">
             <FileCode2 size={36} className="text-gray-700 mb-3" />

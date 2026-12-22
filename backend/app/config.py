@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # LLM
     llm_timeout: int = 60         # 秒：/api/chat/generate 调用超时
 
+    # Schema 检索召回（按问题只送最相关的表，减少 token 消耗与模型选错表）
+    schema_recall_enabled: bool = True
+    schema_recall_top_k: int = 8          # 表总数超过 10 时，最多送入多少张相关表
+    schema_recall_min_score: float = 0.3  # 低于该相关度分数的表不入选；全部不达标时回退全量
+    schema_recall_synonyms_path: str = "" # 留空使用内置 schema_synonyms.json；可指向自定义 JSON
+
     api_version: str = "1.0"
 
     @property

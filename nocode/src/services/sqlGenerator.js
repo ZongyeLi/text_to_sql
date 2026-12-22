@@ -39,6 +39,7 @@ export const generateSql = async ({ question, model, history = [], signal }) => 
       source: data.source || 'error',
       error: data.error,
       modelName: data.model_name || model.name,
+      recalledTables: Array.isArray(data.recalled_tables) ? data.recalled_tables : [],
     };
   } catch (e) {
     // 用户主动打断：axios 取消请求抛 CanceledError

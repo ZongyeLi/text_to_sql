@@ -92,7 +92,7 @@ const Index = () => {
   } = useModelConfig(user?.username || 'guest');
   const { promptTemplate, defaultTemplate, setPromptTemplate, resetPrompt } = useSystemPrompt(user?.username || 'guest');
   const {
-    messages, isLoading, activeSql, history, askQuestion, clearHistory,
+    messages, isLoading, activeSql, recalledTables, history, askQuestion, clearHistory,
     newConversation, historyShared, toggleHistoryShare, interruptGeneration,
   } = useTextToSql(user?.username || 'guest', currentModel, allTables, promptTemplate);
 
@@ -166,6 +166,7 @@ const Index = () => {
             />
             <RightPanel
               sql={activeSql}
+              recalledTables={recalledTables}
               history={history}
               onClearHistory={clearHistory}
               onSelectHistory={askQuestion}

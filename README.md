@@ -32,6 +32,7 @@
 | 🗣️ **自然语言问数** | 对话式提问，生成中可随时中断；自动召回当前用户已接入的表结构作为上下文，支持多轮对话（携带最近 6 轮历史）与历史会话管理 |
 | 🗄️ **多数据源** | 统一管理 MySQL / Doris / PostgreSQL 数据源，支持连接测试、启停、批量查看库表 |
 | 📐 **Schema 管理** | 上传 DDL 自动解析、从业务库自动拉取表结构；**多选批量接入**热表，按「数据库类型 → 业务库」两级分组，支持搜索、在线编辑字段与备注 |
+| 🔎 **Schema 智能召回（Schema Linking）** | 表多时按用户问题只把最相关的 top-K 张表送入模型：BM25 词法打分（表名 ×3 / 字段 ×1 / 注释 ×0.5）+ 中英文同义词扩展 + 表名/字段名精确命中加权 + 多轮追问保留上下文（上一轮 SQL 用到的表直接加权）；SQL 预览区展示本次召回的表，可配置开关、数量、阈值与自定义同义词表 |
 | 🛡️ **只读 SQL 护栏** | 基于 sqlglot AST 的方言感知校验：只放行只读查询，拦截多语句 / DML / DDL / 危险函数，并强制行数上限与查询超时 |
 | 🔐 **结构账号不读数** | 元数据账号仅需目录/表结构可见权限（如 PostgreSQL 只授 `CONNECT` 直查 `pg_catalog`、MySQL 仅 `SHOW VIEW` 读 `information_schema`），**无法 SELECT 业务数据**；执行查询走独立只读账号，数据与元数据两条链路彻底分离 |
 | 🤖 **模型配置后台** | 兼容 OpenAI 协议的模型接入，内置主流厂商预设；支持测试连接、多模型切换、Token 用量统计 |
@@ -146,6 +147,13 @@ bash backend/smoke_test.sh
 
 # 元数据自检：MySQL / Doris / PostgreSQL 三方言系统目录查询
 .venv/bin/python backend/selfcheck.py
+
+# Schema 召回评测：内置 14 张演示表 / 12 个问题（也支持 --db 指向真实元数据库）
+# 当前基线：Recall@3/5/8 = 100%，MRR = 1.0，平均 Schema 字符数压缩 64%（top_k=8）
+.venv/bin/python backend/eval_recall.py
+
+# Schema 召回单元测试（18 项：分词 / 同义词 / BM25 / 精确命中 / 多轮追问 / 兜底）
+cd backend && ../.venv/bin/python -m unittest discover -s tests -v && cd ..
 
 # 端到端冒烟（默认打本地 vite；可用 T2SQL_BASE 指向其他环境）
 bash e2e_check.sh

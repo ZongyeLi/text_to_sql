@@ -20,6 +20,8 @@ export const useTextToSql = (username, currentModel) => {
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [activeSql, setActiveSql] = useState('');
+  // 本次 SQL 生成时后端召回的 Schema 表（db.table），在右侧 SQL 预览区展示
+  const [recalledTables, setRecalledTables] = useState([]);
   const [historyShared, setHistoryShared] = useState(false);
   const [history, setHistory] = useState([]);
   // 会话 ID：每次开启新对话都会重新生成，用于标识一次独立对话
@@ -116,6 +118,7 @@ export const useTextToSql = (username, currentModel) => {
         { role: 'assistant', content: '已打断本次 SQL 生成', tokens: 0, interrupted: true },
       ]);
       setActiveSql('');
+      setRecalledTables([]);
       setIsLoading(false);
       return;
     }
@@ -138,6 +141,7 @@ export const useTextToSql = (username, currentModel) => {
       },
     ]);
     setActiveSql(result.sql);
+    setRecalledTables(result.recalledTables || []);
     // 历史记录由服务端在生成时写入，这里拉取最新列表
     reloadHistory(historyShared);
     setIsLoading(false);
@@ -153,6 +157,7 @@ export const useTextToSql = (username, currentModel) => {
   const newConversation = useCallback(() => {
     setMessages([]);
     setActiveSql('');
+    setRecalledTables([]);
     setConversationId(Date.now());
   }, []);
 
@@ -165,10 +170,10 @@ export const useTextToSql = (username, currentModel) => {
     }
   }, []);
 
-  const resetChat = useCallback(() => { setMessages([]); setActiveSql(''); }, []);
+  const resetChat = useCallback(() => { setMessages([]); setActiveSql(''); setRecalledTables([]); }, []);
 
   return {
-    messages, isLoading, activeSql, history, conversationId,
+    messages, isLoading, activeSql, recalledTables, history, conversationId,
     askQuestion, clearHistory, newConversation, resetChat, interruptGeneration,
     historyShared, toggleHistoryShare,
   };

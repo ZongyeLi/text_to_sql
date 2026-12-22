@@ -1,4 +1,5 @@
 """SQL 生成：调 OpenAI 兼容接口。失败也返回 200 + source:"error"。"""
+import logging
 import re
 
 import anyio
@@ -11,9 +12,11 @@ from ..deps import get_current_user, get_prompt_template, get_shared_pref
 from ..llm import LLMError, chat_completion
 from ..models import ModelConfig, QueryHistory, SchemaTable, TokenUsage, User
 from ..prompts import DEFAULT_TEMPLATE
+from ..schema_recall import recall_tables
 from ..schemas import GenerateIn, GenerateOut
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
+logger = logging.getLogger("app.chat")
 
 FENCE_RE = re.compile(r"```(?:sql)?\s*\n?(.*?)```", re.IGNORECASE | re.DOTALL)
 MAX_HISTORY = 6
@@ -86,6 +89,22 @@ async def generate(
         query = query.filter(SchemaTable.id.in_(ids or [-1]))
     tables = query.order_by(SchemaTable.db.asc(), SchemaTable.name.asc()).all()
 
+    # Schema 检索召回：表总数超过阈值时，只把与问题最相关的 top-K 张表送入提示词
+    recall = recall_tables(
+        question=question,
+        tables=tables,
+        history=payload.history,
+        top_k=settings.schema_recall_top_k,
+        min_score=settings.schema_recall_min_score,
+        enabled=settings.schema_recall_enabled,
+        synonyms_path=settings.schema_recall_synonyms_path or None,
+    )
+    tables = recall.tables
+    logger.info(
+        "Schema recall: mode=%s total=%d used=%d tables=%s",
+        recall.mode, recall.total, recall.used, ",".join(recall.names[:15]),
+    )
+
     template = get_prompt_template(db, user) or DEFAULT_TEMPLATE
     schema_text = _render_schema(tables)
     system_prompt = template.replace("{schema}", schema_text).replace("{question}", question)
@@ -139,4 +158,10 @@ async def generate(
         )
     )
     db.commit()
-    return GenerateOut(sql=sql, tokens=tokens, source="remote", model_name=model_name)
+    return GenerateOut(
+        sql=sql,
+        tokens=tokens,
+        source="remote",
+        model_name=model_name,
+        recalled_tables=recall.names,
+    )
