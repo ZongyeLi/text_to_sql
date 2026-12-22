@@ -1,45 +1,169 @@
-# Text-to-SQL 助手 — 部署与运行
+<div align="center">
 
-前端 React + Vite（`nocode/`），后端 FastAPI + SQLite（`backend/`），业务库支持 MySQL / Doris / PostgreSQL。
+# 🧠 Text-to-SQL 智能问数平台
 
-## 一、本地开发
+**用自然语言直接问业务数据库** · 生成 SQL、只读校验、一键执行
+
+[![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white)](https://react.dev)
+[![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
+[![Tailwind](https://img.shields.io/badge/Tailwind-3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org)
+[![sqlglot](https://img.shields.io/badge/sqlglot-AST%20Guard-8b5cf6)](https://github.com/tobymao/sqlglot)
+[![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
+
+[功能特性](#-功能特性) · [架构设计](#-架构设计) · [安全设计](#-安全设计) · [快速开始](#-快速开始) · [项目结构](#-项目结构)
+
+</div>
+
+---
+
+> **一句话介绍**：上传或接入业务库表结构，用中文自然语言提问，大模型生成 SQL → 服务端 sqlglot AST 只读护栏审核 → 一键对 MySQL / Doris / PostgreSQL 执行并查看结果。适合作为企业内部「人人可用的问数入口」。
+
+## ✨ 功能特性
+
+| 模块 | 能力 |
+|---|---|
+| 🗣️ **自然语言问数** | 对话式提问，生成中可随时中断；自动召回当前用户已接入的表结构作为上下文，支持多轮对话（携带最近 6 轮历史）与历史会话管理 |
+| 🗄️ **多数据源** | 统一管理 MySQL / Doris / PostgreSQL 数据源，支持连接测试、启停、批量查看库表 |
+| 📐 **Schema 管理** | 上传 DDL 自动解析、从业务库自动拉取表结构；**多选批量接入**热表，按「数据库类型 → 业务库」两级分组，支持搜索、在线编辑字段与备注 |
+| 🛡️ **只读 SQL 护栏** | 基于 sqlglot AST 的方言感知校验：只放行只读查询，拦截多语句 / DML / DDL / 危险函数，并强制行数上限与查询超时 |
+| 🤖 **模型配置后台** | 兼容 OpenAI 协议的模型接入，内置主流厂商预设；支持测试连接、多模型切换、Token 用量统计 |
+| 🧩 **提示词工程** | 自定义系统提示词模板，随用户隔离持久化；支持一键恢复默认 |
+| 📊 **执行与审计** | 右侧面板展示生成 SQL，可切换数据源与库执行；每次查询留存审计记录（耗时、行数、成败） |
+| 👥 **用户与权限** | 注册 / 登录（bcrypt + JWT），首个注册用户自动成为 admin；业务资源按 owner 隔离，仅 admin 可管理用户 |
+| 🎨 **现代化界面** | React 18 + Tailwind CSS 深色主题，左侧 Schema 栏支持拖拽调宽，交互细节完整 |
+
+## 🏗️ 架构设计
+
+```mermaid
+flowchart LR
+    U[浏览器<br/>React 18 + Vite] -->|"/api 反向代理"| B[FastAPI 后端]
+    B -->|"OpenAI 兼容协议"| L[大模型服务]
+    B --> M[(SQLite<br/>元数据库)]
+    B --> G{"sqlglot<br/>只读 AST 护栏"}
+    G -->|"仅放行 SELECT 类查询"| D1[(MySQL)]
+    G --> D2[(Doris)]
+    G --> D3[(PostgreSQL)]
+```
+
+**请求链路（生成 → 执行）：**
+
+1. 前端把用户问题 + 当前用户已接入的 Schema 摘要发到 `/api/chat`
+2. 后端拼装系统提示词（可自定义模板），调用 OpenAI 兼容接口生成 SQL
+3. 返回前端展示；用户点击执行后，`/api/sql/execute` 先过 sqlglot 护栏再连业务库
+4. 服务端强制追加 / 收紧 `LIMIT`、限制查询超时，执行结果与审计落库
+
+> 元数据库（SQLite）只存用户、数据源配置、Schema、会话、审计等控制面数据；业务数据始终留在你自己的业务库中，查询结果不落库。
+
+## 🛡️ 安全设计
+
+- **只读护栏（`backend/app/guard.py`）**：sqlglot 按方言解析，仅允许 `SELECT / WITH / UNION / VALUES` 作为根语句；拒绝多语句、DML、DDL，以及 `INTO OUTFILE` 等危险构造与函数白名单之外的调用；解析失败直接拒绝。
+- **结果边界**：无论 SQL 是否自带 `LIMIT`，服务端强制收口到 `MAX_ROWS`；业务库查询受 `QUERY_TIMEOUT` 约束，避免慢查询拖垮库。
+- **凭据保护**：用户密码 bcrypt 哈希存储；数据源密码、模型 API Key 在接口层不回传明文。
+- **身份与隔离**：JWT（HS256，默认 12 小时过期）；Schema、数据源、会话、配置均按 owner 隔离；仅 admin 可管理用户。
+- **最小权限建议**：接入业务库请使用**只读账号**；读表结构（元数据）与执行查询可拆成两个数据源账号，结构账号只需目录可见权限即可接入表。
+- **审计留痕**：SQL 执行记录写入 `query_audit`，便于追溯。
+
+## 🧱 技术栈
+
+| 层 | 技术选型 |
+|---|---|
+| **前端** | React 18 · Vite 5 · Tailwind CSS 3 · Radix UI · Axios · Sonner · Lucide Icons |
+| **后端** | Python 3.12 · FastAPI · SQLAlchemy · SQLite · Pydantic · PyJWT · bcrypt |
+| **SQL 引擎** | sqlglot（方言感知 AST 校验与改写）· httpx（OpenAI 兼容协议） |
+| **数据库驱动** | PyMySQL（MySQL / Doris）· psycopg2-binary（PostgreSQL） |
+| **部署** | Docker Compose · Nginx（静态资源 + 反向代理）· systemd（裸机方案） |
+
+## 🚀 快速开始
+
+### 方式一：本地开发
 
 ```bash
-# 后端（端口 8000）
+# 1) 后端（端口 8000）
 cd backend
-../.venv/bin/pip install -r requirements.txt
-JWT_SECRET="***" ../.venv/bin/python -m uvicorn app.main:app --port 8000
+python3 -m venv ../.venv && ../.venv/bin/pip install -r requirements.txt
+JWT_SECRET="$(openssl rand -hex 32)" ../.venv/bin/python -m uvicorn app.main:app --port 8000
 
-# 前端（端口 8080，vite 已配置 /api → 127.0.0.1:8000 代理）
-cd nocode
+# 2) 前端（端口 8080，vite 已配置 /api → 127.0.0.1:8000 代理）
+cd ../nocode
 npm install
 npm run dev
 ```
 
-自测：`bash backend/smoke_test.sh`（141 项契约冒烟）、`../.venv/bin/python backend/selfcheck.py`（三方言元数据 SQL 自检）。
+打开 `http://localhost:8080` 即可。
 
-## 二、Docker 部署（云服务器）
+### 方式二：Docker Compose
 
 ```bash
 cp .env.example .env
-# 必改：JWT_SECRET（openssl rand -hex 32）；按需调 MAX_ROWS / QUERY_TIMEOUT / LLM_TIMEOUT / FRONTEND_PORT
+# 必改：JWT_SECRET（openssl rand -hex 32）
+# 按需调节：MAX_ROWS / QUERY_TIMEOUT / LLM_TIMEOUT / FRONTEND_PORT
 docker compose up -d --build
 ```
 
-- frontend：node 构建 → nginx 托管静态资源，反代 `/api/` → `backend:8000`（LLM 生成慢，超时放宽到 180s）
-- backend：python:3.12-slim + uvicorn:8000，元数据库 SQLite 落 named volume `t2sql-data`（容器内 `/data/app.db`）
-- 对外仅暴露前端端口（默认 8080），backend 只在内部网络
+- `frontend`：Node 构建 → Nginx 托管静态资源，并把 `/api/` 反代到 `backend:8000`（放宽超时以适配 LLM 生成）
+- `backend`：python:3.12-slim + uvicorn:8000，SQLite 元数据库落命名卷 `t2sql-data`（容器内 `/data/app.db`）
+- 对外只暴露前端端口（默认 8080），后端仅在内网可达
 
-## 三、首次使用
+### 首次使用
 
-1. 打开 `http://<服务器IP>:8080`，**第一个注册的用户自动成为 admin**
+1. 打开 `http://localhost:8080`（或你的服务器地址），**第一个注册的用户自动成为 admin**
 2. 「数据源管理」新建数据源（填业务库连接，建议只读账号）→ 测试连接
-3. 「Schema」上传 DDL 或「从数据库拉取」接入热表
+3. 「Schema」上传 DDL，或「从数据库拉取」多选表结构接入
 4. 「模型配置后台」添加 OpenAI 兼容模型（endpoint + api_key + 模型名），可先「测试连接」
-5. 开始提问生成 SQL；右侧执行条选数据源 + 库执行只读查询
+5. 回到对话页开始提问；右侧执行条选择数据源与库，一键执行只读查询
 
-## 四、安全要点
+## 🧪 测试
 
-- 密码 bcrypt 存储；数据源密码、模型 api_key 任何接口不回传明文
-- SQL 执行走 sqlglot AST 只读护栏（拒绝 DML/DDL/多语句/危险函数），强制 `MAX_ROWS` 行上限，查询超时 `QUERY_TIMEOUT` 秒
-- JWT HS256，默认 12 小时过期；业务资源按 owner 隔离，仅 admin 可管理用户
+```bash
+# 接口契约冒烟：141 项断言，覆盖认证 / Schema / 数据源 / 会话 / 执行 / 护栏全链路
+bash backend/smoke_test.sh
+
+# 元数据自检：MySQL / Doris / PostgreSQL 三方言系统目录查询
+.venv/bin/python backend/selfcheck.py
+
+# 端到端冒烟（默认打本地 vite；可用 T2SQL_BASE 指向其他环境）
+bash e2e_check.sh
+```
+
+## 📁 项目结构
+
+```text
+text_to_sql/
+├── backend/                  # FastAPI 后端
+│   ├── app/
+│   │   ├── main.py           # 应用入口与路由挂载
+│   │   ├── config.py         # 环境变量配置
+│   │   ├── guard.py          # sqlglot 只读 AST 护栏
+│   │   ├── connectors.py     # MySQL / Doris / PostgreSQL 连接与元数据读取
+│   │   ├── llm.py            # OpenAI 兼容模型调用
+│   │   ├── models.py         # SQLAlchemy 元数据模型
+│   │   ├── routers/          # auth / schema / datasources / chat / execute / history / usage / meta ...
+│   │   └── ...
+│   ├── smoke_test.sh         # 141 项接口契约冒烟
+│   └── selfcheck.py          # 三方言元数据 SQL 自检
+├── nocode/                   # React 前端
+│   ├── src/
+│   │   ├── pages/            # 主页面（登录拦截 / 标签页 / 布局）
+│   │   ├── components/       # schema / chat / datasource / model / preview / admin ...
+│   │   ├── hooks/            # useTextToSql / useSchema / useDatasources ...
+│   │   └── services/         # API 封装与 DDL 解析
+│   ├── nginx.conf
+│   └── Dockerfile
+├── deploy/                   # 部署辅助脚本
+├── docker-compose.yml
+├── e2e_check.sh
+└── .env.example
+```
+
+## 📄 License
+
+本项目基于 [MIT License](LICENSE) 开源。
+
+<div align="center">
+
+**如果这个项目对你有帮助，欢迎点个 ⭐ Star！**
+
+</div>
