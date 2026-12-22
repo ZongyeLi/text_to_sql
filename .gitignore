@@ -1,0 +1,36 @@
+# 机器全局 ~/.gitignore 含 "*" 兜底规则，本仓库先显式放行文件，
+# 再由下方规则排除不该入库的内容（顺序敏感，勿动这行）
+!*
+
+# ── 密钥与本地配置：绝不入库 ──────────────────
+.env
+.env.*
+!.env.example
+
+# ── 本地数据（用户 / 数据源凭据 / 会话，绝不入库）──
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# ── 依赖与虚拟环境 ────────────────────────────
+.venv/
+venv/
+.npm-cache/
+node_modules/
+
+# ── 构建产物 ──────────────────────────────────
+nocode/dist/
+nocode/build/
+
+# ── 离线部署物料与归档 ────────────────────────
+deploy/wheels/
+text_to_sql.zip
+
+# ── Python / 系统噪声 ─────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.DS_Store
+*.log

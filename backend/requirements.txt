@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+pyjwt
+bcrypt
+pymysql
+psycopg2-binary
+httpx
+sqlglot
+pydantic-settings

@@ -1,0 +1,23 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET}
+      DB_PATH: ${DB_PATH:-/data/app.db}
+      MAX_ROWS: ${MAX_ROWS:-1000}
+      QUERY_TIMEOUT: ${QUERY_TIMEOUT:-15}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-60}
+    volumes:
+      - t2sql-data:/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./nocode
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  t2sql-data:

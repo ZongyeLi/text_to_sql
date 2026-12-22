@@ -1,0 +1,8 @@
+__pycache__
+*.pyc
+data/
+*.db
+smoke_test.sh
+selfcheck.py
+fake_llm.py
+README.md
